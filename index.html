@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ApexStudy — F1 Telemetry Study Paddock</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter, Chakra Petch (Motorsport HUD), & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        racing: ['Chakra Petch', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        paddock: {
+                            bg: '#0b0c0f',
+                            card: '#13151b',
+                            elevated: '#1c1f28',
+                            border: '#282c38',
+                            ferrari: '#DC0000',
+                            mercedes: '#00D2BE',
+                            verstappen: '#1E41FF',
+                            gold: '#FCD700',
+                            muted: '#8c93a4'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Carbon Fiber Paddock Background Pattern */
+        .carbon-bg {
+            background-color: #0b0c0f;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(220, 0, 0, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 20%, rgba(0, 210, 190, 0.07) 0%, transparent 40%),
+                radial-gradient(circle at 50% 90%, rgba(30, 65, 255, 0.09) 0%, transparent 45%),
+                linear-gradient(45deg, #101217 25%, transparent 25%),
+                linear-gradient(-45deg, #101217 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #101217 75%),
+                linear-gradient(-45deg, transparent 75%, #101217 75%);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 16px 16px, 16px 16px, 16px 16px, 16px 16px;
+            background-position: 0 0, 0 0, 0 0, 0 0, 0 8px, 8px -8px, -8px 0;
+        }
+
+        /* Tri-color F1 Paddock Stripe (Ferrari Red, Mercedes Teal, Verstappen Navy/Gold) */
+        .f1-tri-stripe {
+            background: linear-gradient(90deg, #DC0000 0%, #DC0000 33.3%, #00D2BE 33.3%, #00D2BE 66.6%, #1E41FF 66.6%, #FCD700 100%);
+        }
+
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #282c38;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3d4354;
+        }
+    </style>
+</head>
+<body class="carbon-bg text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-red-600/30 selection:text-red-200">
+
+    <!-- Top Motorsport Tri-Color Accent Bar -->
+    <div class="h-1 w-full f1-tri-stripe shrink-0"></div>
+
+    <!-- Toast Notification Banner (Replaces alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Modal Container (Replaces confirm/prompt) -->
+    <div id="custom-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-paddock-card border border-paddock-border rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+            <h3 id="modal-title" class="font-racing text-lg font-bold uppercase tracking-wide text-white mb-2">Pit Wall Confirmation</h3>
+            <p id="modal-message" class="text-sm text-paddock-muted mb-6">Confirm telemetry reset?</p>
+            <div class="flex justify-end gap-3">
+                <button id="modal-cancel" class="px-4 py-2 rounded-xl text-sm font-medium bg-paddock-elevated hover:bg-slate-700 text-slate-200 transition">Abort</button>
+                <button id="modal-confirm" class="px-4 py-2 rounded-xl text-sm font-bold bg-red-600 hover:bg-red-500 text-white transition">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: DRIVER AUTHENTICATION (USERNAME & PASSWORD ONLY)              -->
+    <!-- ===================================================================== -->
+    <main id="view-auth" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-md">
+            <!-- Brand & F1 Livery Showcase Header -->
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-paddock-card border border-paddock-border text-[11px] font-racing uppercase tracking-widest text-slate-300 mb-3">
+                    <span class="w-2 h-2 rounded-full bg-red-600 animate-pulse"></span>
+                    Telemetry Sync Live
+                </div>
+                <h1 class="font-racing text-3xl sm:text-4xl font-bold italic tracking-wider uppercase text-white">
+                    APEX<span class="text-red-600">STUDY</span>
+                </h1>
+                <p class="text-xs sm:text-sm text-paddock-muted mt-1">Private F1 Pit Wall &amp; Study Paddock for 2–4 Friends.</p>
+            </div>
+
+            <!-- Interactive Team / Driver Livery Showcase Strip -->
+            <div class="grid grid-cols-3 gap-2.5 mb-5">
+                <!-- Scuderia Ferrari Card -->
+                <div class="rounded-2xl bg-gradient-to-br from-[#DC0000]/25 to-paddock-card border border-[#DC0000]/40 p-2.5 text-center relative overflow-hidden">
+                    <div class="w-11 h-11 mx-auto mb-1.5 rounded-xl bg-[#DC0000]/20 border border-[#DC0000]/50 flex items-center justify-center">
+                        <!-- Custom Ferrari F1 Car & Shield SVG -->
+                        <svg viewBox="0 0 64 40" class="w-9 h-6">
+                            <rect x="6" y="16" width="52" height="10" rx="4" fill="#DC0000"/>
+                            <polygon points="18,16 32,9 46,16" fill="#990000"/>
+                            <rect x="2" y="13" width="6" height="14" rx="1.5" fill="#111"/>
+                            <rect x="55" y="14" width="7" height="12" rx="1.5" fill="#111"/>
+                            <circle cx="17" cy="28" r="6" fill="#18181b" stroke="#52525b" stroke-width="2"/>
+                            <circle cx="48" cy="28" r="6" fill="#18181b" stroke="#52525b" stroke-width="2"/>
+                            <rect x="27" y="17" width="8" height="4" rx="1" fill="#FCD700"/>
+                        </svg>
+                    </div>
+                    <div class="font-racing text-[11px] font-bold uppercase text-white tracking-wide">Ferrari</div>
+                    <div class="text-[10px] text-red-400 font-mono">#16 / #44</div>
+                </div>
+
+                <!-- Mercedes-AMG Petronas Card -->
+                <div class="rounded-2xl bg-gradient-to-br from-[#00D2BE]/20 to-paddock-card border border-[#00D2BE]/40 p-2.5 text-center relative overflow-hidden">
+                    <div class="w-11 h-11 mx-auto mb-1.5 rounded-xl bg-[#00D2BE]/15 border border-[#00D2BE]/50 flex items-center justify-center">
+                        <!-- Custom Mercedes W15 Silver Arrow SVG -->
+                        <svg viewBox="0 0 64 40" class="w-9 h-6">
+                            <rect x="6" y="16" width="52" height="10" rx="4" fill="#272a30" stroke="#00D2BE" stroke-width="1.5"/>
+                            <polygon points="18,16 32,9 46,16" fill="#00D2BE"/>
+                            <rect x="2" y="13" width="6" height="14" rx="1.5" fill="#00D2BE"/>
+                            <rect x="55" y="14" width="7" height="12" rx="1.5" fill="#111"/>
+                            <circle cx="17" cy="28" r="6" fill="#18181b" stroke="#00D2BE" stroke-width="2"/>
+                            <circle cx="48" cy="28" r="6" fill="#18181b" stroke="#00D2BE" stroke-width="2"/>
+                        </svg>
+                    </div>
+                    <div class="font-racing text-[11px] font-bold uppercase text-white tracking-wide">Mercedes</div>
+                    <div class="text-[10px] text-[#00D2BE] font-mono">#63 / #12</div>
+                </div>
+
+                <!-- Max Verstappen #1 Red Bull Card -->
+                <div class="rounded-2xl bg-gradient-to-br from-[#1E41FF]/25 to-paddock-card border border-[#1E41FF]/50 p-2.5 text-center relative overflow-hidden">
+                    <div class="w-11 h-11 mx-auto mb-1.5 rounded-xl bg-[#1E41FF]/20 border border-[#FCD700]/50 flex items-center justify-center">
+                        <!-- Custom Max Verstappen #1 Car SVG -->
+                        <svg viewBox="0 0 64 40" class="w-9 h-6">
+                            <rect x="6" y="16" width="52" height="10" rx="4" fill="#132257"/>
+                            <polygon points="18,16 32,9 46,16" fill="#DC0000"/>
+                            <rect x="2" y="13" width="6" height="14" rx="1.5" fill="#DC0000"/>
+                            <rect x="55" y="14" width="7" height="12" rx="1.5" fill="#FCD700"/>
+                            <circle cx="17" cy="28" r="6" fill="#18181b" stroke="#FCD700" stroke-width="2"/>
+                            <circle cx="48" cy="28" r="6" fill="#18181b" stroke="#FCD700" stroke-width="2"/>
+                            <text x="30" y="24" fill="#FCD700" font-size="8" font-weight="bold" font-family="monospace">1</text>
+                        </svg>
+                    </div>
+                    <div class="font-racing text-[11px] font-bold uppercase text-white tracking-wide">Verstappen</div>
+                    <div class="text-[10px] text-[#FCD700] font-mono">MAX #1</div>
+                </div>
+            </div>
+
+            <!-- Auth Card -->
+            <div class="bg-paddock-card/95 backdrop-blur-md border border-paddock-border rounded-3xl p-6 sm:p-7 shadow-2xl">
+                <!-- Toggle Login / Sign Up -->
+                <div class="grid grid-cols-2 gap-1.5 p-1 bg-paddock-bg rounded-xl border border-paddock-border mb-5">
+                    <button type="button" id="tab-login" onclick="switchAuthMode('login')" class="py-2 text-xs sm:text-sm font-racing uppercase tracking-wider font-bold rounded-lg bg-paddock-elevated text-white shadow transition">
+                        Driver Login
+                    </button>
+                    <button type="button" id="tab-signup" onclick="switchAuthMode('signup')" class="py-2 text-xs sm:text-sm font-racing uppercase tracking-wider font-bold rounded-lg text-paddock-muted hover:text-white transition">
+                        New Superlicense
+                    </button>
+                </div>
+
+                <!-- Error Alert Box -->
+                <div id="auth-error" class="hidden mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                    <span id="auth-error-text">Invalid credentials.</span>
+                </div>
+
+                <!-- Username & Password Form -->
+                <form id="auth-form" class="space-y-4">
+                    <div>
+                        <label for="auth-username" class="block text-[11px] font-racing uppercase tracking-wider text-slate-300 mb-1.5">Driver Username</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-paddock-muted">
+                                <i data-lucide="user" class="w-4 h-4"></i>
+                            </div>
+                            <input type="text" id="auth-username" required minlength="2" maxlength="20" autocomplete="username" placeholder="e.g. max_v1 or charles16"
+                                class="w-full pl-10 pr-4 py-2.5 bg-paddock-bg border border-paddock-border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-red-500 transition">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="auth-password" class="block text-[11px] font-racing uppercase tracking-wider text-slate-300 mb-1.5">Pit Wall Password</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-paddock-muted">
+                                <i data-lucide="lock" class="w-4 h-4"></i>
+                            </div>
+                            <input type="password" id="auth-password" required minlength="4" autocomplete="current-password" placeholder="••••••••"
+                                class="w-full pl-10 pr-4 py-2.5 bg-paddock-bg border border-paddock-border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-red-500 transition">
+                        </div>
+                    </div>
+
+                    <!-- Team / Driver Livery Selector (Visible on Signup & Optional Override on Login) -->
+                    <div id="team-selector-wrapper">
+                        <label class="block text-[11px] font-racing uppercase tracking-wider text-slate-300 mb-1.5">Select Your F1 Livery</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="selectDriverTheme('ferrari')" id="pick-ferrari"
+                                class="py-2 px-2 rounded-xl border-2 border-[#DC0000] bg-[#DC0000]/20 text-white text-xs font-racing font-bold uppercase tracking-wide transition flex flex-col items-center gap-0.5">
+                                <span>Ferrari</span>
+                                <span class="text-[9px] text-red-300 font-mono">Rosso Corsa</span>
+                            </button>
+                            <button type="button" onclick="selectDriverTheme('mercedes')" id="pick-mercedes"
+                                class="py-2 px-2 rounded-xl border border-paddock-border bg-paddock-bg text-slate-400 hover:text-white text-xs font-racing font-bold uppercase tracking-wide transition flex flex-col items-center gap-0.5">
+                                <span>Mercedes</span>
+                                <span class="text-[9px] text-[#00D2BE] font-mono">Petronas</span>
+                            </button>
+                            <button type="button" onclick="selectDriverTheme('verstappen')" id="pick-verstappen"
+                                class="py-2 px-2 rounded-xl border border-paddock-border bg-paddock-bg text-slate-400 hover:text-white text-xs font-racing font-bold uppercase tracking-wide transition flex flex-col items-center gap-0.5">
+                                <span>Verstappen</span>
+                                <span class="text-[9px] text-[#FCD700] font-mono">Red Bull #1</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="auth-submit-btn" class="w-full py-3 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-racing uppercase tracking-wider font-bold text-sm shadow-lg shadow-red-600/20 transition flex items-center justify-center gap-2 mt-2">
+                        <span id="auth-submit-text">Enter Paddock</span>
+                        <i data-lucide="flag" class="w-4 h-4"></i>
+                    </button>
+                </form>
+
+                <!-- Quick Demo Fill Hint -->
+                <div class="mt-5 pt-4 border-t border-paddock-border/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-paddock-muted">
+                    <span>Quick test with your squad?</span>
+                    <button type="button" onclick="quickDemoAccount()" class="text-[#00D2BE] hover:text-teal-300 font-medium inline-flex items-center gap-1.5 py-1 px-2.5 rounded-lg bg-[#00D2BE]/10 hover:bg-[#00D2BE]/20 transition">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                        Instant Rookie Pass
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: PADDOCK LOBBY (CREATE / JOIN GARAGE)                          -->
+    <!-- ===================================================================== -->
+    <section id="view-lobby" class="hidden flex-1 flex flex-col">
+        <!-- Top Bar -->
+        <header class="border-b border-paddock-border bg-paddock-card/80 backdrop-blur-md sticky top-0 z-30">
+            <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-red-600/20 border border-red-600/40 flex items-center justify-center text-red-500">
+                        <i data-lucide="gauge" class="w-5 h-5"></i>
+                    </div>
+                    <span class="font-racing font-bold italic text-xl tracking-wider uppercase text-white">APEX<span class="text-red-600">STUDY</span></span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <!-- Quick Team Switcher Pill -->
+                    <div class="hidden sm:flex items-center gap-1 bg-paddock-bg p-1 rounded-xl border border-paddock-border">
+                        <button onclick="updateUserTeam('ferrari')" title="Ferrari Livery" class="px-2 py-1 rounded-lg text-[10px] font-racing uppercase font-bold hover:bg-[#DC0000]/20 text-red-400 transition">FER</button>
+                        <button onclick="updateUserTeam('mercedes')" title="Mercedes Livery" class="px-2 py-1 rounded-lg text-[10px] font-racing uppercase font-bold hover:bg-[#00D2BE]/20 text-[#00D2BE] transition">MER</button>
+                        <button onclick="updateUserTeam('verstappen')" title="Max Verstappen #1" class="px-2 py-1 rounded-lg text-[10px] font-racing uppercase font-bold hover:bg-[#1E41FF]/20 text-[#FCD700] transition">VER #1</button>
+                    </div>
+                    <div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-paddock-elevated border border-paddock-border text-xs font-medium">
+                        <span id="lobby-team-dot" class="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+                        <span id="lobby-username-display" class="text-slate-200 font-semibold">Driver</span>
+                    </div>
+                    <button onclick="handleLogout()" class="p-2 rounded-xl text-paddock-muted hover:text-rose-400 hover:bg-rose-500/10 transition" title="Leave Paddock">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Lobby Main Content -->
+        <div class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 flex flex-col justify-center">
+            <!-- Hero Telemetry Banner featuring Ferrari, Mercedes & Max Verstappen -->
+            <div class="rounded-3xl bg-paddock-card border border-paddock-border p-5 sm:p-6 mb-7 relative overflow-hidden shadow-xl">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+                    <div>
+                        <div class="text-[11px] font-racing uppercase tracking-widest text-[#00D2BE] mb-1">Grand Prix Study Session</div>
+                        <h2 class="font-racing text-2xl sm:text-3xl font-bold uppercase text-white">
+                            Lights out, <span id="lobby-welcome-name" class="text-red-500">Driver</span>!
+                        </h2>
+                        <p class="text-xs sm:text-sm text-paddock-muted mt-1">Open a private Pit Wall garage for 2–4 friends or enter your squad's 5-digit paddock code.</p>
+                    </div>
+                    <!-- Visual F1 Car Trio Graphic -->
+                    <div class="flex items-center gap-2 shrink-0 bg-paddock-bg/90 p-2.5 rounded-2xl border border-paddock-border">
+                        <div class="px-2.5 py-1.5 rounded-xl bg-[#DC0000]/15 border border-[#DC0000]/40 text-center">
+                            <div class="text-[10px] font-racing font-bold text-red-400">SF-25</div>
+                            <div class="text-[9px] font-mono text-slate-400">FERRARI</div>
+                        </div>
+                        <div class="px-2.5 py-1.5 rounded-xl bg-[#00D2BE]/15 border border-[#00D2BE]/40 text-center">
+                            <div class="text-[10px] font-racing font-bold text-[#00D2BE]">W16</div>
+                            <div class="text-[9px] font-mono text-slate-400">MERCEDES</div>
+                        </div>
+                        <div class="px-2.5 py-1.5 rounded-xl bg-[#1E41FF]/20 border border-[#FCD700]/40 text-center">
+                            <div class="text-[10px] font-racing font-bold text-[#FCD700]">RB21 #1</div>
+                            <div class="text-[9px] font-mono text-slate-400">VERSTAPPEN</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Create Room Card -->
+                <div class="bg-paddock-card border border-paddock-border rounded-3xl p-6 sm:p-7 flex flex-col justify-between shadow-xl relative overflow-hidden">
+                    <div class="h-1 w-full bg-[#DC0000] absolute top-0 left-0"></div>
+                    <div>
+                        <div class="w-11 h-11 rounded-2xl bg-[#DC0000]/15 border border-[#DC0000]/30 text-red-500 flex items-center justify-center mb-4">
+                            <i data-lucide="flag" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="font-racing text-lg font-bold uppercase tracking-wide text-white">Open New Pit Garage</h3>
+                        <p class="text-xs text-paddock-muted mt-1 mb-5">Generate a private 5-character Paddock Code for your 2–3 study teammates.</p>
+                        
+                        <form id="create-room-form" class="space-y-4">
+                            <div>
+                                <label class="block text-[11px] font-racing uppercase tracking-wider text-slate-300 mb-1.5">Circuit / Session Name (Optional)</label>
+                                <input type="text" id="new-room-name" maxlength="28" placeholder="e.g. Monza Night Stint 🏎️"
+                                    class="w-full px-3.5 py-2.5 bg-paddock-bg border border-paddock-border rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-red-500 transition">
+                            </div>
+                            <button type="submit" id="btn-create-room" class="w-full py-3 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-racing uppercase tracking-wider font-bold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-red-600/20">
+                                <i data-lucide="radio" class="w-4 h-4"></i>
+                                Create &amp; Enter Pit Wall
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Join Room Card -->
+                <div class="bg-paddock-card border border-paddock-border rounded-3xl p-6 sm:p-7 flex flex-col justify-between shadow-xl relative overflow-hidden">
+                    <div class="h-1 w-full bg-[#00D2BE] absolute top-0 left-0"></div>
+                    <div>
+                        <div class="w-11 h-11 rounded-2xl bg-[#00D2BE]/15 border border-[#00D2BE]/30 text-[#00D2BE] flex items-center justify-center mb-4">
+                            <i data-lucide="users" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="font-racing text-lg font-bold uppercase tracking-wide text-white">Join Teammates' Garage</h3>
+                        <p class="text-xs text-paddock-muted mt-1 mb-5">Enter the 5-character Paddock Code shared by your crew.</p>
+                        
+                        <form id="join-room-form" class="space-y-4">
+                            <div>
+                                <label class="block text-[11px] font-racing uppercase tracking-wider text-slate-300 mb-1.5">Paddock Code</label>
+                                <input type="text" id="join-room-code" required maxlength="6" placeholder="e.g. VER01"
+                                    class="w-full px-3.5 py-2.5 bg-paddock-bg border border-paddock-border rounded-xl text-sm font-mono uppercase tracking-widest text-white placeholder-slate-500 focus:outline-none focus:border-[#00D2BE] transition">
+                            </div>
+                            <button type="submit" id="btn-join-room" class="w-full py-3 px-4 rounded-xl bg-paddock-elevated hover:bg-slate-700 border border-[#00D2BE]/40 text-white font-racing uppercase tracking-wider font-bold text-sm transition flex items-center justify-center gap-2">
+                                <i data-lucide="log-in" class="w-4 h-4 text-[#00D2BE]"></i>
+                                Join Garage
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recently Joined Rooms -->
+            <div id="recent-rooms-section" class="mt-8 hidden">
+                <h4 class="text-xs font-racing uppercase tracking-wider text-paddock-muted mb-3 flex items-center gap-2">
+                    <i data-lucide="history" class="w-3.5 h-3.5 text-red-500"></i>
+                    Recent Paddock Sessions
+                </h4>
+                <div id="recent-rooms-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: LIVE PIT WALL & STUDY GARAGE (TIMERS + TEAM RADIO CHAT)       -->
+    <!-- ===================================================================== -->
+    <section id="view-room" class="hidden flex-1 flex flex-col h-screen max-h-screen overflow-hidden">
+        <!-- Room Header -->
+        <header class="border-b border-paddock-border bg-paddock-card px-4 sm:px-6 h-16 shrink-0 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+                <button onclick="leaveRoom()" class="p-2 rounded-xl bg-paddock-elevated hover:bg-slate-700 text-slate-300 transition shrink-0" title="Back to Paddock Lobby">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                </button>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 id="room-header-name" class="font-racing font-bold uppercase tracking-wide text-base sm:text-lg text-white truncate">Monza Night Stint</h1>
+                        <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#00D2BE]/15 text-[#00D2BE] border border-[#00D2BE]/30">
+                            <span id="room-member-count">1</span>/4 DRIVERS
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Copyable Room Code & Actions -->
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <button onclick="copyRoomCode()" class="group flex items-center gap-2 px-3 py-1.5 rounded-xl bg-paddock-bg hover:bg-paddock-elevated border border-paddock-border transition" title="Click to copy Paddock Code">
+                    <span class="text-[11px] font-racing uppercase text-paddock-muted hidden sm:inline">Code:</span>
+                    <span id="room-header-code" class="font-mono font-bold text-xs sm:text-sm text-[#FCD700] tracking-wider">-----</span>
+                    <i data-lucide="copy" class="w-3.5 h-3.5 text-paddock-muted group-hover:text-white transition"></i>
+                </button>
+
+                <button onclick="handleLogout()" class="p-2 rounded-xl text-paddock-muted hover:text-rose-400 hover:bg-rose-500/10 transition" title="Log Out">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Room Split Workspace -->
+        <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+            
+            <!-- LEFT / TOP PANEL: TELEMETRY TIMERS & DRIVER STANDINGS -->
+            <aside class="w-full lg:w-[430px] xl:w-[470px] border-b lg:border-b-0 lg:border-r border-paddock-border bg-paddock-bg/85 flex flex-col shrink-0 max-h-[54vh] lg:max-h-full overflow-y-auto p-4 sm:p-5 gap-4">
+                
+                <!-- My Personal Telemetry Controller Card -->
+                <div id="my-telemetry-card" class="bg-paddock-card border border-red-600/40 rounded-2xl p-4 sm:p-5 shadow-lg relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <span id="my-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                            <span id="my-team-badge-label" class="text-xs font-racing font-bold uppercase tracking-wider text-red-400">SCUDERIA TELEMETRY</span>
+                        </div>
+                        <!-- Mode Switcher: Stopwatch vs Pomodoro (25m Stint) -->
+                        <div class="inline-flex rounded-lg bg-paddock-bg p-0.5 border border-paddock-border text-[11px] font-racing uppercase">
+                            <button id="mode-stopwatch" onclick="setTimerMode('stopwatch')" class="px-2.5 py-1 rounded-md bg-paddock-elevated text-white font-bold transition">Race Time</button>
+                            <button id="mode-pomodoro" onclick="setTimerMode('pomodoro')" class="px-2.5 py-1 rounded-md text-paddock-muted hover:text-white transition">25m Stint</button>
+                        </div>
+                    </div>
+
+                    <!-- Big Live Timer Readout -->
+                    <div class="my-2 flex items-baseline justify-between">
+                        <div id="my-timer-display" class="font-mono text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                            00:00:00
+                        </div>
+                        <span id="my-status-label" class="text-[11px] font-racing uppercase tracking-wider font-bold px-2.5 py-1 rounded-full bg-paddock-elevated text-paddock-muted">
+                            In Garage
+                        </span>
+                    </div>
+
+                    <!-- Optional Sector / Subject Input -->
+                    <div class="mt-3 mb-4">
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-paddock-muted">
+                                <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
+                            </div>
+                            <input type="text" id="my-subject-input" maxlength="26" placeholder="Sector focus? (e.g. Lap 1: Calculus)"
+                                onchange="updateMySubject()"
+                                class="w-full pl-8 pr-3 py-2 bg-paddock-bg border border-paddock-border rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-red-500 transition">
+                        </div>
+                    </div>
+
+                    <!-- Pit Wall Timer Controls -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="btn-timer-start" onclick="startMyTimer()" class="col-span-2 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-racing uppercase tracking-wider font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/15">
+                            <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+                            <span>Green Flag (Go)</span>
+                        </button>
+                        <button id="btn-timer-pause" onclick="pauseMyTimer()" class="hidden col-span-2 py-2.5 px-4 rounded-xl bg-[#FCD700] hover:bg-yellow-300 text-slate-950 font-racing uppercase tracking-wider font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="pause" class="w-4 h-4 fill-current"></i>
+                            <span>Box Box (Pause)</span>
+                        </button>
+                        <button onclick="confirmResetTimer()" class="py-2.5 px-3 rounded-xl bg-paddock-elevated hover:bg-slate-700 border border-paddock-border text-slate-300 font-racing uppercase font-bold text-xs transition flex items-center justify-center gap-1.5" title="Reset Telemetry">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span>Reset</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live Timing Tower (Friends List) -->
+                <div class="flex-1 flex flex-col min-h-0">
+                    <div class="flex items-center justify-between mb-2.5 px-1">
+                        <h3 class="text-xs font-racing font-bold uppercase tracking-wider text-paddock-muted flex items-center gap-1.5">
+                            <i data-lucide="trophy" class="w-3.5 h-3.5 text-[#FCD700]"></i>
+                            Live Timing Tower (<span id="desk-count">1</span>/4)
+                        </h3>
+                        <span class="text-[10px] font-mono uppercase text-[#00D2BE]">Telemetry Live</span>
+                    </div>
+
+                    <div id="members-list" class="space-y-2.5">
+                        <!-- Driver timing cards rendered dynamically -->
+                    </div>
+                </div>
+            </aside>
+
+            <!-- MAIN / RIGHT PANEL: TEAM RADIO TEXT CHAT -->
+            <main class="flex-1 flex flex-col bg-paddock-bg/70 min-h-0">
+                <!-- Team Radio Subheader -->
+                <div class="px-4 sm:px-6 py-2.5 border-b border-paddock-border/80 bg-paddock-card/50 flex items-center justify-between shrink-0">
+                    <div class="flex items-center gap-2 text-xs font-racing uppercase tracking-wider text-slate-300">
+                        <i data-lucide="radio" class="w-3.5 h-3.5 text-red-500 animate-pulse"></i>
+                        <span>Team Radio — Text Comms Only</span>
+                    </div>
+                    <span class="text-[11px] font-mono text-paddock-muted">PIT WALL ENCRYPTED</span>
+                </div>
+
+                <!-- Messages Feed -->
+                <div id="chat-messages" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3">
+                    <!-- Messages rendered here -->
+                </div>
+
+                <!-- Team Radio Input Form -->
+                <div class="p-3 sm:p-4 border-t border-paddock-border bg-paddock-card shrink-0">
+                    <form id="chat-form" class="flex items-center gap-2.5 max-w-4xl mx-auto">
+                        <input type="text" id="chat-input" required maxlength="400" autocomplete="off"
+                            placeholder="Radio your teammates (e.g. 'Push push! 20 mins left in this stint')..."
+                            class="flex-1 px-4 py-3 bg-paddock-bg border border-paddock-border rounded-2xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-red-500 transition">
+                        <button type="submit" class="p-3 rounded-2xl bg-red-600 hover:bg-red-500 text-white font-semibold transition shrink-0 shadow-md shadow-red-600/20" title="Transmit Radio">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </form>
+                </div>
+            </main>
+
+        </div>
+    </section>
+
+    <!-- Hidden textarea for reliable iframe clipboard copying -->
+    <textarea id="clipboard-helper" class="fixed -left-[9999px] top-0 opacity-0" readonly></textarea>
+
+    <!-- Firebase & Application Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInWithCustomToken, 
+            signInAnonymously, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            setDoc, 
+            getDoc, 
+            addDoc, 
+            updateDoc, 
+            onSnapshot, 
+            collection 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =====================================================================
+        // 1. FIREBASE INITIALIZATION & F1 TEAM METADATA
+        // =====================================================================
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'apex-study-f1';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : null;
+
+        // F1 Team / Driver Livery Configurations (Ferrari, Mercedes, Max Verstappen)
+        const F1_TEAMS = {
+            ferrari: {
+                id: 'ferrari',
+                name: 'Scuderia Ferrari',
+                short: 'FER',
+                number: '#16',
+                accentHex: '#DC0000',
+                badgeClass: 'bg-[#DC0000]/20 text-red-400 border-[#DC0000]/50',
+                cardBorder: 'border-[#DC0000]/45',
+                dotClass: 'bg-[#DC0000]',
+                carSvg: `<svg viewBox="0 0 64 36" class="w-9 h-5"><rect x="6" y="14" width="52" height="9" rx="4" fill="#DC0000"/><polygon points="18,14 32,7 46,14" fill="#990000"/><rect x="2" y="11" width="6" height="13" rx="1.5" fill="#111"/><rect x="55" y="12" width="7" height="11" rx="1.5" fill="#111"/><circle cx="17" cy="25" r="5.5" fill="#18181b" stroke="#71717a" stroke-width="2"/><circle cx="48" cy="25" r="5.5" fill="#18181b" stroke="#71717a" stroke-width="2"/><rect x="27" y="15" width="8" height="3.5" rx="1" fill="#FCD700"/></svg>`
+            },
+            mercedes: {
+                id: 'mercedes',
+                name: 'Mercedes-AMG Petronas',
+                short: 'MER',
+                number: '#63',
+                accentHex: '#00D2BE',
+                badgeClass: 'bg-[#00D2BE]/20 text-[#00D2BE] border-[#00D2BE]/50',
+                cardBorder: 'border-[#00D2BE]/45',
+                dotClass: 'bg-[#00D2BE]',
+                carSvg: `<svg viewBox="0 0 64 36" class="w-9 h-5"><rect x="6" y="14" width="52" height="9" rx="4" fill="#272a30" stroke="#00D2BE" stroke-width="1.5"/><polygon points="18,14 32,7 46,14" fill="#00D2BE"/><rect x="2" y="11" width="6" height="13" rx="1.5" fill="#00D2BE"/><rect x="55" y="12" width="7" height="11" rx="1.5" fill="#111"/><circle cx="17" cy="25" r="5.5" fill="#18181b" stroke="#00D2BE" stroke-width="2"/><circle cx="48" cy="25" r="5.5" fill="#18181b" stroke="#00D2BE" stroke-width="2"/></svg>`
+            },
+            verstappen: {
+                id: 'verstappen',
+                name: 'Max Verstappen #1',
+                short: 'VER',
+                number: '#1',
+                accentHex: '#1E41FF',
+                badgeClass: 'bg-[#1E41FF]/25 text-[#FCD700] border-[#FCD700]/50',
+                cardBorder: 'border-[#1E41FF]/55',
+                dotClass: 'bg-[#FCD700]',
+                carSvg: `<svg viewBox="0 0 64 36" class="w-9 h-5"><rect x="6" y="14" width="52" height="9" rx="4" fill="#132257"/><polygon points="18,14 32,7 46,14" fill="#DC0000"/><rect x="2" y="11" width="6" height="13" rx="1.5" fill="#DC0000"/><rect x="55" y="12" width="7" height="11" rx="1.5" fill="#FCD700"/><circle cx="17" cy="25" r="5.5" fill="#18181b" stroke="#FCD700" stroke-width="2"/><circle cx="48" cy="25" r="5.5" fill="#18181b" stroke="#FCD700" stroke-width="2"/><text x="29" y="21" fill="#FCD700" font-size="8" font-weight="bold" font-family="monospace">1</text></svg>`
+            }
+        };
+
+        let app = null;
+        let auth = null;
+        let db = null;
+        let firebaseUser = null;
+
+        // App State
+        let authMode = 'login';
+        let selectedTeamId = 'ferrari';
+        let currentUserProfile = null;
+        let currentRoomCode = null;
+        let currentRoomData = null;
+        let roomMembersMap = {};
+        let unsubMembers = null;
+        let unsubMessages = null;
+
+        // Local Timer State
+        let timerState = {
+            status: 'idle', // 'idle' | 'studying' | 'paused'
+            mode: 'stopwatch', // 'stopwatch' | 'pomodoro'
+            accumulatedSeconds: 0,
+            lastStartedAt: null,
+            subject: '',
+            lastMilestoneSent: 0
+        };
+        let tickInterval = null;
+        let heartbeatInterval = null;
+
+        lucide.createIcons();
+
+        // =====================================================================
+        // 2. UI UTILITIES
+        // =====================================================================
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-paddock-elevated border-paddock-border text-slate-100',
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                amber: 'bg-amber-950/95 border-yellow-500/50 text-yellow-200',
+                error: 'bg-rose-950/95 border-rose-500/50 text-rose-200'
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        };
+
+        function showCustomConfirm(title, message, onConfirm) {
+            const modal = document.getElementById('custom-modal');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            document.getElementById('modal-cancel').onclick = cleanup;
+            document.getElementById('modal-confirm').onclick = () => {
+                cleanup();
+                onConfirm();
+            };
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function formatSeconds(totalSec) {
+            const sec = Math.max(0, Math.floor(totalSec));
+            const h = Math.floor(sec / 3600);
+            const m = Math.floor((sec % 3600) / 60);
+            const s = sec % 60;
+            return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+        }
+
+        async function hashPassword(password) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(password + '_apexstudy_f1_salt_v1');
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // =====================================================================
+        // 3. FIREBASE BOOTSTRAP
+        // =====================================================================
+        async function initFirebase() {
+            if (!firebaseConfig) {
+                console.warn('No Firebase config found. Running in local fallback mode.');
+                return;
+            }
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                firebaseUser = auth.currentUser;
+
+                onAuthStateChanged(auth, (user) => {
+                    firebaseUser = user;
+                });
+            } catch (err) {
+                console.error('Firebase initialization error:', err);
+                showToast('Telemetry link warning: check connection.', 'error');
+            }
+        }
+
+        const firebaseReadyPromise = initFirebase();
+
+        // =====================================================================
+        // 4. DRIVER AUTHENTICATION (USERNAME & PASSWORD ONLY + TEAM LIVERY)
+        // =====================================================================
+        window.selectDriverTheme = function(teamId) {
+            selectedTeamId = teamId;
+            const teams = ['ferrari', 'mercedes', 'verstappen'];
+            const activeBorders = {
+                ferrari: 'border-2 border-[#DC0000] bg-[#DC0000]/20 text-white',
+                mercedes: 'border-2 border-[#00D2BE] bg-[#00D2BE]/20 text-white',
+                verstappen: 'border-2 border-[#FCD700] bg-[#1E41FF]/25 text-white'
+            };
+
+            teams.forEach(t => {
+                const el = document.getElementById(`pick-${t}`);
+                if (!el) return;
+                if (t === teamId) {
+                    el.className = `py-2 px-2 rounded-xl ${activeBorders[t]} text-xs font-racing font-bold uppercase tracking-wide transition flex flex-col items-center gap-0.5`;
+                } else {
+                    el.className = 'py-2 px-2 rounded-xl border border-paddock-border bg-paddock-bg text-slate-400 hover:text-white text-xs font-racing font-bold uppercase tracking-wide transition flex flex-col items-center gap-0.5';
+                }
+            });
+        };
+
+        window.switchAuthMode = function(mode) {
+            authMode = mode;
+            const tabLogin = document.getElementById('tab-login');
+            const tabSignup = document.getElementById('tab-signup');
+            const submitText = document.getElementById('auth-submit-text');
+            const errorBox = document.getElementById('auth-error');
+            errorBox.classList.add('hidden');
+
+            if (mode === 'login') {
+                tabLogin.className = 'py-2 text-xs sm:text-sm font-racing uppercase tracking-wider font-bold rounded-lg bg-paddock-elevated text-white shadow transition';
+                tabSignup.className = 'py-2 text-xs sm:text-sm font-racing uppercase tracking-wider font-bold rounded-lg text-paddock-muted hover:text-white transition';
+                submitText.textContent = 'Enter Paddock';
+            } else {
+                tabSignup.className = 'py-2 text-xs sm:text-sm font-racing uppercase tracking-wider font-bold rounded-lg bg-paddock-elevated text-white shadow transition';
+                tabLogin.className = 'py-2 text-xs sm:text-sm font-racing uppercase tracking-wider font-bold rounded-lg text-paddock-muted hover:text-white transition';
+                submitText.textContent = 'Issue Superlicense';
+            }
+        };
+
+        function showAuthError(msg) {
+            const box = document.getElementById('auth-error');
+            document.getElementById('auth-error-text').textContent = msg;
+            box.classList.remove('hidden');
+        }
+
+        document.getElementById('auth-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rawUsername = document.getElementById('auth-username').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const errorBox = document.getElementById('auth-error');
+            errorBox.classList.add('hidden');
+
+            const usernameKey = rawUsername.toLowerCase().replace(/[^a-z0-9_]/g, '');
+            if (usernameKey.length < 2) {
+                showAuthError('Driver username must contain at least 2 letters or numbers.');
+                return;
+            }
+            if (password.length < 4) {
+                showAuthError('Password must be at least 4 characters long.');
+                return;
+            }
+
+            const btn = document.getElementById('auth-submit-btn');
+            btn.disabled = true;
+            btn.classList.add('opacity-70');
+
+            try {
+                await firebaseReadyPromise;
+                if (!firebaseUser && auth) {
+                    await signInAnonymously(auth);
+                    firebaseUser = auth.currentUser;
+                }
+
+                const passHash = await hashPassword(password);
+
+                if (db && firebaseUser) {
+                    const accountRef = doc(db, 'artifacts', appId, 'public', 'data', 'f1_accounts', usernameKey);
+                    const accountSnap = await getDoc(accountRef);
+
+                    if (authMode === 'signup') {
+                        if (accountSnap.exists()) {
+                            showAuthError('That driver tag is already registered. Log in or pick another!');
+                            btn.disabled = false;
+                            btn.classList.remove('opacity-70');
+                            return;
+                        }
+                        const profile = {
+                            username: rawUsername,
+                            usernameKey: usernameKey,
+                            passwordHash: passHash,
+                            teamId: selectedTeamId,
+                            recentRooms: [],
+                            createdAt: Date.now()
+                        };
+                        await setDoc(accountRef, profile);
+                        completeLogin(profile);
+                        showToast(`Superlicense issued for ${rawUsername}!`, 'success');
+                    } else {
+                        if (!accountSnap.exists()) {
+                            showAuthError('Driver not found. Switch to "New Superlicense" to register!');
+                            btn.disabled = false;
+                            btn.classList.remove('opacity-70');
+                            return;
+                        }
+                        const data = accountSnap.data();
+                        if (data.passwordHash !== passHash) {
+                            showAuthError('Incorrect Pit Wall password.');
+                            btn.disabled = false;
+                            btn.classList.remove('opacity-70');
+                            return;
+                        }
+                        // Update team livery if user toggled it on login screen
+                        if (selectedTeamId && data.teamId !== selectedTeamId) {
+                            data.teamId = selectedTeamId;
+                            await updateDoc(accountRef, { teamId: selectedTeamId });
+                        }
+                        completeLogin(data);
+                        showToast(`Welcome back to the paddock, ${data.username}!`, 'success');
+                    }
+                } else {
+                    completeLogin({ username: rawUsername, usernameKey, teamId: selectedTeamId, recentRooms: [] });
+                }
+            } catch (err) {
+                console.error('Auth error:', err);
+                showAuthError('Could not connect to race control. Try again.');
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-70');
+            }
+        });
+
+        window.quickDemoAccount = async function() {
+            const drivers = ['MaxV1', 'Charles16', 'Lewis44', 'George63', 'Kimi12', 'Carlos55'];
+            const teams = ['verstappen', 'ferrari', 'ferrari', 'mercedes', 'mercedes', 'ferrari'];
+            const idx = Math.floor(Math.random() * drivers.length);
+            const randName = drivers[idx] + '_' + Math.floor(10 + Math.random() * 89);
+
+            selectDriverTheme(teams[idx]);
+            document.getElementById('auth-username').value = randName;
+            document.getElementById('auth-password').value = 'f1study';
+            switchAuthMode('signup');
+            document.getElementById('auth-form').dispatchEvent(new Event('submit'));
+        };
+
+        function completeLogin(profile) {
+            currentUserProfile = {
+                username: profile.username,
+                usernameKey: profile.usernameKey,
+                teamId: profile.teamId || 'ferrari',
+                recentRooms: profile.recentRooms || []
+            };
+            applyTeamThemeToPersonalUI();
+            renderRecentRooms();
+            switchView('lobby');
+        }
+
+        window.updateUserTeam = async function(newTeamId) {
+            if (!currentUserProfile || !F1_TEAMS[newTeamId]) return;
+            currentUserProfile.teamId = newTeamId;
+            applyTeamThemeToPersonalUI();
+            showToast(`Switched livery to ${F1_TEAMS[newTeamId].name}`, 'info');
+
+            if (db && firebaseUser) {
+                try {
+                    const accountRef = doc(db, 'artifacts', appId, 'public', 'data', 'f1_accounts', currentUserProfile.usernameKey);
+                    await updateDoc(accountRef, { teamId: newTeamId });
+                } catch (e) {
+                    console.warn('Could not save team switch:', e);
+                }
+            }
+        };
+
+        function applyTeamThemeToPersonalUI() {
+            if (!currentUserProfile) return;
+            const team = F1_TEAMS[currentUserProfile.teamId] || F1_TEAMS.ferrari;
+            document.getElementById('lobby-username-display').textContent = currentUserProfile.username;
+            document.getElementById('lobby-welcome-name').textContent = currentUserProfile.username;
+            document.getElementById('lobby-team-dot').className = `w-2.5 h-2.5 rounded-full ${team.dotClass}`;
+
+            const card = document.getElementById('my-telemetry-card');
+            card.className = `bg-paddock-card border ${team.cardBorder} rounded-2xl p-4 sm:p-5 shadow-lg relative overflow-hidden`;
+
+            const badgeLabel = document.getElementById('my-team-badge-label');
+            badgeLabel.textContent = `${team.name} • TELEMETRY`;
+            badgeLabel.style.color = team.id === 'verstappen' ? '#FCD700' : team.accentHex;
+        }
+
+        window.handleLogout = function() {
+            if (currentRoomCode) {
+                cleanupRoomListeners();
+                currentRoomCode = null;
+            }
+            currentUserProfile = null;
+            stopLocalTicker();
+            document.getElementById('auth-password').value = '';
+            switchView('auth');
+            showToast('Signed out of Paddock.');
+        };
+
+        function switchView(viewName) {
+            document.getElementById('view-auth').classList.add('hidden');
+            document.getElementById('view-lobby').classList.add('hidden');
+            document.getElementById('view-room').classList.add('hidden');
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+        }
+
+        // =====================================================================
+        // 5. LOBBY: CREATE & JOIN PADDOCK GARAGES
+        // =====================================================================
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 5; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function renderRecentRooms() {
+            const section = document.getElementById('recent-rooms-section');
+            const list = document.getElementById('recent-rooms-list');
+            const recents = currentUserProfile?.recentRooms || [];
+
+            if (recents.length === 0) {
+                section.classList.add('hidden');
+                return;
+            }
+
+            section.classList.remove('hidden');
+            list.innerHTML = recents.slice(0, 6).map(r => `
+                <button onclick="enterStudyRoom('${escapeHtml(r.code)}')" class="text-left p-3.5 rounded-2xl bg-paddock-card hover:bg-paddock-elevated border border-paddock-border transition flex items-center justify-between group">
+                    <div class="min-w-0 pr-2">
+                        <div class="font-racing uppercase font-bold text-sm text-white truncate group-hover:text-red-400 transition">${escapeHtml(r.name || 'Pit Garage')}</div>
+                        <div class="text-xs font-mono text-[#FCD700] mt-0.5">#${escapeHtml(r.code)}</div>
+                    </div>
+                    <i data-lucide="arrow-up-right" class="w-4 h-4 text-paddock-muted group-hover:text-red-400 shrink-0"></i>
+                </button>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        async function saveRecentRoom(code, name) {
+            if (!currentUserProfile || !db || !firebaseUser) return;
+            const filtered = (currentUserProfile.recentRooms || []).filter(r => r.code !== code);
+            filtered.unshift({ code, name, joinedAt: Date.now() });
+            currentUserProfile.recentRooms = filtered.slice(0, 6);
+            renderRecentRooms();
+
+            try {
+                const accountRef = doc(db, 'artifacts', appId, 'public', 'data', 'f1_accounts', currentUserProfile.usernameKey);
+                await updateDoc(accountRef, { recentRooms: currentUserProfile.recentRooms });
+            } catch (e) {
+                console.warn('Could not update recent rooms:', e);
+            }
+        }
+
+        document.getElementById('create-room-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!db || !firebaseUser) return;
+
+            const customName = document.getElementById('new-room-name').value.trim();
+            const roomName = customName || `${currentUserProfile.username}'s Pit Wall`;
+            const roomCode = generateRoomCode();
+
+            const btn = document.getElementById('btn-create-room');
+            btn.disabled = true;
+
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'f1_rooms', roomCode);
+                await setDoc(roomRef, {
+                    code: roomCode,
+                    name: roomName,
+                    createdBy: currentUserProfile.username,
+                    createdAt: Date.now()
+                });
+
+                document.getElementById('new-room-name').value = '';
+                await enterStudyRoom(roomCode, true);
+            } catch (err) {
+                console.error('Create room failed:', err);
+                showToast('Failed to open garage. Try again.', 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        document.getElementById('join-room-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const codeInput = document.getElementById('join-room-code').value.trim().toUpperCase();
+            if (!codeInput) return;
+
+            const btn = document.getElementById('btn-join-room');
+            btn.disabled = true;
+
+            try {
+                await enterStudyRoom(codeInput, false);
+                document.getElementById('join-room-code').value = '';
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // =====================================================================
+        // 6. LIVE PIT WALL ENGINE (TIMERS + REALTIME SYNC + TEAM RADIO)
+        // =====================================================================
+        window.enterStudyRoom = async function(roomCode, isNewlyCreated = false) {
+            if (!db || !firebaseUser || !currentUserProfile) return;
+
+            const cleanCode = roomCode.toUpperCase().trim();
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'f1_rooms', cleanCode);
+            const roomSnap = await getDoc(roomRef);
+
+            if (!roomSnap.exists()) {
+                showToast(`Paddock "${cleanCode}" not found. Check the code!`, 'error');
+                return;
+            }
+
+            currentRoomCode = cleanCode;
+            currentRoomData = roomSnap.data();
+
+            document.getElementById('room-header-name').textContent = currentRoomData.name;
+            document.getElementById('room-header-code').textContent = currentRoomCode;
+            applyTeamThemeToPersonalUI();
+
+            const memberId = currentUserProfile.usernameKey;
+            const memberRef = doc(db, 'artifacts', appId, 'public', 'data', `f1_room_${currentRoomCode}_members`, memberId);
+            const existingMemberSnap = await getDoc(memberRef);
+
+            if (existingMemberSnap.exists()) {
+                const mData = existingMemberSnap.data();
+                timerState = {
+                    status: mData.status || 'idle',
+                    mode: mData.mode || 'stopwatch',
+                    accumulatedSeconds: mData.accumulatedSeconds || 0,
+                    lastStartedAt: mData.lastStartedAt || null,
+                    subject: mData.subject || '',
+                    lastMilestoneSent: Math.floor((mData.accumulatedSeconds || 0) / 1800)
+                };
+            } else {
+                timerState = {
+                    status: 'idle',
+                    mode: 'stopwatch',
+                    accumulatedSeconds: 0,
+                    lastStartedAt: null,
+                    subject: '',
+                    lastMilestoneSent: 0
+                };
+            }
+
+            document.getElementById('my-subject-input').value = timerState.subject;
+            updateMyTimerModeUI();
+
+            await syncMyMemberState();
+
+            const teamName = (F1_TEAMS[currentUserProfile.teamId] || F1_TEAMS.ferrari).name;
+            await sendSystemMessage(isNewlyCreated 
+                ? `🏁 ${currentUserProfile.username} (${teamName}) opened the Pit Wall.` 
+                : `🏎️ ${currentUserProfile.username} (${teamName}) rolled into the garage.`
+            );
+
+            await saveRecentRoom(currentRoomCode, currentRoomData.name);
+
+            attachRoomListeners(currentRoomCode);
+            startLocalTicker();
+            switchView('room');
+        };
+
+        window.leaveRoom = async function() {
+            if (timerState.status === 'studying') {
+                await pauseMyTimer(true);
+            }
+            if (currentRoomCode && currentUserProfile) {
+                await sendSystemMessage(`🔧 ${currentUserProfile.username} returned to the paddock.`);
+            }
+            cleanupRoomListeners();
+            stopLocalTicker();
+            currentRoomCode = null;
+            currentRoomData = null;
+            roomMembersMap = {};
+            switchView('lobby');
+        };
+
+        function cleanupRoomListeners() {
+            if (unsubMembers) { unsubMembers(); unsubMembers = null; }
+            if (unsubMessages) { unsubMessages(); unsubMessages = null; }
+        }
+
+        function attachRoomListeners(code) {
+            cleanupRoomListeners();
+
+            const membersCol = collection(db, 'artifacts', appId, 'public', 'data', `f1_room_${code}_members`);
+            unsubMembers = onSnapshot(membersCol, (snapshot) => {
+                roomMembersMap = {};
+                snapshot.forEach(docSnap => {
+                    roomMembersMap[docSnap.id] = docSnap.data();
+                });
+                renderMembersList();
+            }, (err) => {
+                console.error('Members listener error:', err);
+            });
+
+            const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `f1_room_${code}_messages`);
+            unsubMessages = onSnapshot(messagesCol, (snapshot) => {
+                const msgs = [];
+                snapshot.forEach(docSnap => {
+                    msgs.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                msgs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                renderChatMessages(msgs);
+            }, (err) => {
+                console.error('Messages listener error:', err);
+            });
+        }
+
+        // =====================================================================
+        // 7. INDIVIDUAL TELEMETRY TIMER CONTROLS & REALTIME SYNC
+        // =====================================================================
+        function getCurrentElapsedSeconds(stateObj) {
+            let total = stateObj.accumulatedSeconds || 0;
+            if (stateObj.status === 'studying' && stateObj.lastStartedAt) {
+                const deltaSec = Math.max(0, (Date.now() - stateObj.lastStartedAt) / 1000);
+                total += deltaSec;
+            }
+            return total;
+        }
+
+        function getDisplayTimeForMember(stateObj) {
+            const elapsed = getCurrentElapsedSeconds(stateObj);
+            if (stateObj.mode === 'pomodoro') {
+                const pomoTarget = 25 * 60;
+                const remaining = Math.max(0, pomoTarget - (elapsed % pomoTarget));
+                return formatSeconds(remaining);
+            }
+            return formatSeconds(elapsed);
+        }
+
+        async function syncMyMemberState() {
+            if (!db || !firebaseUser || !currentRoomCode || !currentUserProfile) return;
+            const memberId = currentUserProfile.usernameKey;
+            const memberRef = doc(db, 'artifacts', appId, 'public', 'data', `f1_room_${currentRoomCode}_members`, memberId);
+
+            await setDoc(memberRef, {
+                username: currentUserProfile.username,
+                usernameKey: memberId,
+                teamId: currentUserProfile.teamId || 'ferrari',
+                status: timerState.status,
+                mode: timerState.mode,
+                accumulatedSeconds: Math.floor(timerState.accumulatedSeconds),
+                lastStartedAt: timerState.lastStartedAt,
+                subject: timerState.subject,
+                updatedAt: Date.now()
+            }, { merge: true });
+        }
+
+        window.startMyTimer = async function() {
+            if (timerState.status === 'studying') return;
+            const wasIdle = timerState.accumulatedSeconds === 0 && timerState.status === 'idle';
+            timerState.status = 'studying';
+            timerState.lastStartedAt = Date.now();
+            updateMyControlsUI();
+            await syncMyMemberState();
+
+            if (wasIdle) {
+                const subjText = timerState.subject ? ` — Sector: ${timerState.subject}` : '';
+                await sendSystemMessage(`🟢 GREEN FLAG: ${currentUserProfile.username} is On Track${subjText}!`);
+            }
+        };
+
+        window.pauseMyTimer = async function(silent = false) {
+            if (timerState.status !== 'studying') return;
+            timerState.accumulatedSeconds = getCurrentElapsedSeconds(timerState);
+            timerState.status = 'paused';
+            timerState.lastStartedAt = null;
+            updateMyControlsUI();
+            await syncMyMemberState();
+
+            if (!silent) {
+                showToast('Box box! Timer paused for pit stop.', 'amber');
+            }
+        };
+
+        window.confirmResetTimer = function() {
+            showCustomConfirm(
+                'Reset Telemetry Clock?',
+                'This will reset your current session stint back to 00:00:00.',
+                async () => {
+                    timerState.status = 'idle';
+                    timerState.accumulatedSeconds = 0;
+                    timerState.lastStartedAt = null;
+                    timerState.lastMilestoneSent = 0;
+                    updateMyControlsUI();
+                    await syncMyMemberState();
+                    showToast('Telemetry reset to 00:00:00.');
+                }
+            );
+        };
+
+        window.setTimerMode = async function(newMode) {
+            timerState.mode = newMode;
+            updateMyTimerModeUI();
+            await syncMyMemberState();
+        };
+
+        window.updateMySubject = async function() {
+            timerState.subject = document.getElementById('my-subject-input').value.trim();
+            await syncMyMemberState();
+        };
+
+        function updateMyTimerModeUI() {
+            const btnStop = document.getElementById('mode-stopwatch');
+            const btnPomo = document.getElementById('mode-pomodoro');
+            if (timerState.mode === 'stopwatch') {
+                btnStop.className = 'px-2.5 py-1 rounded-md bg-paddock-elevated text-white font-bold transition';
+                btnPomo.className = 'px-2.5 py-1 rounded-md text-paddock-muted hover:text-white transition';
+            } else {
+                btnPomo.className = 'px-2.5 py-1 rounded-md bg-paddock-elevated text-[#FCD700] font-bold transition';
+                btnStop.className = 'px-2.5 py-1 rounded-md text-paddock-muted hover:text-white transition';
+            }
+        }
+
+        function updateMyControlsUI() {
+            const startBtn = document.getElementById('btn-timer-start');
+            const pauseBtn = document.getElementById('btn-timer-pause');
+            const dot = document.getElementById('my-status-dot');
+            const label = document.getElementById('my-status-label');
+
+            if (timerState.status === 'studying') {
+                startBtn.classList.add('hidden');
+                pauseBtn.classList.remove('hidden');
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+                label.textContent = timerState.mode === 'pomodoro' ? 'On Track (25m)' : 'On Track';
+                label.className = 'text-[11px] font-racing uppercase tracking-wider font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+            } else if (timerState.status === 'paused') {
+                startBtn.classList.remove('hidden');
+                startBtn.querySelector('span').textContent = 'Rejoin Track';
+                pauseBtn.classList.add('hidden');
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-[#FCD700]';
+                label.textContent = 'In Pit Stop';
+                label.className = 'text-[11px] font-racing uppercase tracking-wider font-bold px-2.5 py-1 rounded-full bg-yellow-500/15 text-[#FCD700] border border-yellow-500/30';
+            } else {
+                startBtn.classList.remove('hidden');
+                startBtn.querySelector('span').textContent = 'Green Flag (Go)';
+                pauseBtn.classList.add('hidden');
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+                label.textContent = 'In Garage';
+                label.className = 'text-[11px] font-racing uppercase tracking-wider font-bold px-2.5 py-1 rounded-full bg-paddock-elevated text-paddock-muted';
+            }
+        }
+
+        function startLocalTicker() {
+            stopLocalTicker();
+            updateMyControlsUI();
+
+            tickInterval = setInterval(() => {
+                document.getElementById('my-timer-display').textContent = getDisplayTimeForMember(timerState);
+
+                if (timerState.status === 'studying') {
+                    const elapsed = getCurrentElapsedSeconds(timerState);
+                    const currentHalfHours = Math.floor(elapsed / 1800);
+                    if (currentHalfHours > timerState.lastMilestoneSent && currentHalfHours > 0) {
+                        timerState.lastMilestoneSent = currentHalfHours;
+                        const mins = currentHalfHours * 30;
+                        sendSystemMessage(`PURPLE SECTOR! ${currentUserProfile.username} completed ${mins} mins of study!`);
+                    }
+                }
+
+                Object.entries(roomMembersMap).forEach(([key, member]) => {
+                    const el = document.getElementById(`member-timer-${key}`);
+                    if (el) {
+                        el.textContent = getDisplayTimeForMember(member);
+                    }
+                });
+            }, 1000);
+
+            heartbeatInterval = setInterval(() => {
+                if (timerState.status === 'studying') {
+                    syncMyMemberState();
+                }
+            }, 30000);
+        }
+
+        function stopLocalTicker() {
+            if (tickInterval) { clearInterval(tickInterval); tickInterval = null; }
+            if (heartbeatInterval) { clearInterval(heartbeatInterval); heartbeatInterval = null; }
+        }
+
+        function renderMembersList() {
+            const container = document.getElementById('members-list');
+            const members = Object.values(roomMembersMap);
+
+            // Sort by active status first, then longest study time (F1 Timing Tower order)
+            const orderWeight = { studying: 0, paused: 1, idle: 2 };
+            members.sort((a, b) => {
+                const wDiff = (orderWeight[a.status] ?? 2) - (orderWeight[b.status] ?? 2);
+                if (wDiff !== 0) return wDiff;
+                return getCurrentElapsedSeconds(b) - getCurrentElapsedSeconds(a);
+            });
+
+            document.getElementById('room-member-count').textContent = members.length;
+            document.getElementById('desk-count').textContent = members.length;
+
+            container.innerHTML = members.map((m, index) => {
+                const isMe = currentUserProfile && m.usernameKey === currentUserProfile.usernameKey;
+                const team = F1_TEAMS[m.teamId] || F1_TEAMS.ferrari;
+                const displayTime = getDisplayTimeForMember(m);
+                const pos = index + 1;
+
+                let statusBadge = '';
+                let cardBorder = team.cardBorder;
+                if (m.status === 'studying') {
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 text-[11px] font-racing uppercase font-bold text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>On Track</span>`;
+                } else if (m.status === 'paused') {
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 text-[11px] font-racing uppercase font-bold text-[#FCD700]"><span class="w-1.5 h-1.5 rounded-full bg-[#FCD700]"></span>In Pit</span>`;
+                } else {
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 text-[11px] font-racing uppercase font-bold text-paddock-muted"><span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>Garage</span>`;
+                    cardBorder = 'border-paddock-border';
+                }
+
+                const subjectPill = m.subject 
+                    ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-paddock-bg border border-paddock-border text-[11px] text-slate-300 truncate max-w-[165px]">${escapeHtml(m.subject)}</span>`
+                    : '';
+
+                return `
+                    <div class="p-3.5 rounded-2xl bg-paddock-card border ${cardBorder} flex items-center justify-between gap-3 transition relative overflow-hidden">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <!-- Position & F1 Car Mini Livery -->
+                            <div class="flex flex-col items-center justify-center shrink-0">
+                                <span class="font-mono text-[10px] font-bold text-paddock-muted mb-0.5">P${pos}</span>
+                                <div class="w-11 h-8 rounded-lg border ${team.badgeClass} flex items-center justify-center">
+                                    ${team.carSvg}
+                                </div>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-racing font-bold uppercase tracking-wide text-sm text-white truncate">${escapeHtml(m.username)}</span>
+                                    <span class="text-[10px] px-1.5 py-0.2 rounded border ${team.badgeClass} font-mono font-bold">${team.short}</span>
+                                    ${isMe ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-white/10 text-white font-medium">You</span>' : ''}
+                                </div>
+                                <div class="flex items-center gap-2 mt-0.5">
+                                    ${statusBadge}
+                                </div>
+                                ${subjectPill}
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div id="member-timer-${escapeHtml(m.usernameKey)}" class="font-mono text-base sm:text-lg font-bold ${m.status === 'studying' ? 'text-emerald-300' : 'text-slate-200'}">
+                                ${displayTime}
+                            </div>
+                            <div class="text-[10px] font-racing uppercase tracking-wider text-paddock-muted mt-0.5">
+                                ${m.mode === 'pomodoro' ? '25m Stint' : 'Total Stint'}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // =====================================================================
+        // 8. TEAM RADIO TEXT CHAT
+        // =====================================================================
+        async function sendSystemMessage(text) {
+            if (!db || !firebaseUser || !currentRoomCode) return;
+            try {
+                const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `f1_room_${currentRoomCode}_messages`);
+                await addDoc(messagesCol, {
+                    type: 'system',
+                    text: text,
+                    createdAt: Date.now()
+                });
+            } catch (e) {
+                console.warn('System msg failed:', e);
+            }
+        }
+
+        document.getElementById('chat-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text || !db || !firebaseUser || !currentRoomCode || !currentUserProfile) return;
+
+            input.value = '';
+
+            try {
+                const messagesCol = collection(db, 'artifacts', appId, 'public', 'data', `f1_room_${currentRoomCode}_messages`);
+                await addDoc(messagesCol, {
+                    type: 'user',
+                    sender: currentUserProfile.username,
+                    senderKey: currentUserProfile.usernameKey,
+                    teamId: currentUserProfile.teamId || 'ferrari',
+                    text: text,
+                    createdAt: Date.now()
+                });
+            } catch (err) {
+                console.error('Failed to send radio:', err);
+                showToast('Radio transmission failed.', 'error');
+            }
+        });
+
+        function renderChatMessages(messages) {
+            const container = document.getElementById('chat-messages');
+            const wasNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 120;
+
+            if (messages.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center p-6 text-paddock-muted">
+                        <div class="w-12 h-12 rounded-2xl bg-paddock-card border border-paddock-border flex items-center justify-center mb-3 text-red-500">
+                            <i data-lucide="radio" class="w-5 h-5"></i>
+                        </div>
+                        <p class="font-racing uppercase text-sm font-bold text-slate-200">Team Radio Channel Open</p>
+                        <p class="text-xs mt-1 max-w-xs">Share your Paddock Code with 2–3 friends and coordinate your study stints here.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = messages.map(msg => {
+                if (msg.type === 'system') {
+                    return `
+                        <div class="flex justify-center my-2">
+                            <span class="px-3 py-1 rounded-full bg-paddock-card border border-paddock-border text-[11px] font-mono text-slate-300">
+                                ${escapeHtml(msg.text)}
+                            </span>
+                        </div>
+                    `;
+                }
+
+                const isMine = currentUserProfile && msg.senderKey === currentUserProfile.usernameKey;
+                const team = F1_TEAMS[msg.teamId] || F1_TEAMS.ferrari;
+                const timeStr = msg.createdAt 
+                    ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    : '';
+
+                if (isMine) {
+                    return `
+                        <div class="flex flex-col items-end">
+                            <div class="flex items-center gap-2 mb-1 px-1">
+                                <span class="text-[10px] font-mono text-paddock-muted">${timeStr}</span>
+                                <span class="text-[10px] px-1.5 rounded border ${team.badgeClass} font-mono font-bold">${team.short}</span>
+                                <span class="text-xs font-racing uppercase font-bold text-white">You</span>
+                            </div>
+                            <div class="max-w-[82%] sm:max-w-[70%] px-4 py-2.5 rounded-2xl rounded-tr-sm bg-paddock-elevated border ${team.cardBorder} text-sm text-slate-100 leading-relaxed break-words">
+                                ${escapeHtml(msg.text)}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    return `
+                        <div class="flex flex-col items-start">
+                            <div class="flex items-center gap-2 mb-1 px-1">
+                                <span class="text-[10px] px-1.5 rounded border ${team.badgeClass} font-mono font-bold">${team.short}</span>
+                                <span class="text-xs font-racing uppercase font-bold text-slate-200">${escapeHtml(msg.sender || 'Teammate')}</span>
+                                <span class="text-[10px] font-mono text-paddock-muted">${timeStr}</span>
+                            </div>
+                            <div class="max-w-[82%] sm:max-w-[70%] px-4 py-2.5 rounded-2xl rounded-tl-sm bg-paddock-card border ${team.cardBorder} text-sm text-slate-200 leading-relaxed break-words">
+                                ${escapeHtml(msg.text)}
+                            </div>
+                        </div>
+                    `;
+                }
+            }).join('');
+
+            if (wasNearBottom || messages.length <= 5) {
+                container.scrollTop = container.scrollHeight;
+            }
+        }
+
+        // =====================================================================
+        // 9. CLIPBOARD COPY HELPER
+        // =====================================================================
+        window.copyRoomCode = function() {
+            if (!currentRoomCode) return;
+            const helper = document.getElementById('clipboard-helper');
+            helper.value = currentRoomCode;
+            helper.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Paddock Code "${currentRoomCode}" copied! Send to your crew.`, 'success');
+            } catch (err) {
+                showToast(`Paddock Code: ${currentRoomCode}`, 'info');
+            }
+        };
+    </script>
+</body>
+</html>
